@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>GO Response — Campus Edition</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --ink: #0f172a;
+      --muted: #475569;
+      --border: #cbd5e1;
+      --danger: #dc2626;
+      --amber: #d97706;
+      --blue: #2563eb;
+      --green: #16a34a;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      padding-bottom: calc(116px + env(safe-area-inset-bottom));
+    }
+
+    /* Offline Banner */
+    .offline-banner {
+      display: none;
+      background: #fef08a;
+      color: #854d0e;
+      text-align: center;
+      padding: 8px 12px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      position: sticky;
+      top: 0;
+      z-index: 1001;
+    }
+    .offline-banner.visible { display: block; }
+
+    /* Top Header */
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 990;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .app-title { margin: 0; font-size: 1.05rem; font-weight: 800; }
+    .app-subtitle { font-size: 0.78rem; color: var(--muted); }
+
+    .new-incident-btn {
+      min-height: 42px;
+      padding: 0 14px;
+      border: none;
+      border-radius: 999px;
+      background: var(--danger);
+      color: #ffffff;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    /* Triage Filter Chips */
+    .triage-bar {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 10px 12px;
+      background: var(--surface);
+      border-bottom: 1px solid #e2e8f0;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .triage-bar::-webkit-scrollbar { display: none; }
+
+    .triage-chip {
+      flex: 0 0 auto;
+      padding: 8px 13px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: #334155;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .triage-chip.active { background: var(--ink); color: #ffffff; border-color: var(--ink); }
+    .triage-chip[data-filter="active"].active  { background: #0369a1; border-color: #0369a1; }
+    .triage-chip[data-filter="cleared"].active { background: #15803d; border-color: #15803d; }
+    .triage-chip[data-filter="critical"].active { background: var(--danger); border-color: var(--danger); }
+
+    .triage-badge {
+      background: #e2e8f0;
+      color: var(--ink);
+      font-size: 0.74rem;
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+    .triage-chip.active .triage-badge {
+      background: rgba(255, 255, 255, 0.25);
+      color: #ffffff;
+    }
+
+    /* Incident Cards */
+    .incident-list { padding-top: 4px; }
+    .incident-card {
+      padding: 12px 14px;
+      margin: 8px 12px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface);
+      cursor: pointer;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+    }
+    .incident-card.selected {
+      border-color: var(--ink);
+      background: #f8fafc;
+      box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.18);
+    }
+    .incident-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .severity-tag {
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      color: var(--ink);
+    }
+    .incident-meta {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-top: 5px;
+    }
+
+    /* Undo Toast */
+    .undo-toast {
+      position: fixed;
+      left: 12px;
+      right: 12px;
+      bottom: calc(116px + env(safe-area-inset-bottom));
+      max-width: 480px;
+      margin: 0 auto;
+      background: var(--ink);
+      color: #f8fafc;
+      padding: 12px 14px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 0.9rem;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.28);
+      transform: translateY(20px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+      z-index: 1040;
+    }
+    .undo-toast.visible {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+    .undo-toast-btn {
+      background: #38bdf8;
+      color: var(--ink);
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    /* Sticky One-Tap Responder Dock */
+    .responder-dock {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: var(--surface);
+      border-top: 1px solid #e2e8f0;
+      padding: 8px 12px calc(10px + env(safe-area-inset-bottom));
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.08);
+      z-index: 1000;
+    }
+    .dock-target {
+      grid-column: 1 / -1;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.8rem;
+      color: #334155;
+      padding: 0 2px 2px;
+    }
+    .dock-target strong { color: var(--ink); }
+
+    .status-btn {
+      min-height: 52px;
+      border: none;
+      border-radius: 12px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: #ffffff;
+      cursor: pointer;
+      opacity: 0.48;
+      transition: transform 0.12s ease, opacity 0.15s ease, box-shadow 0.15s ease;
+    }
+    .status-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+    .status-btn.active {
+      opacity: 1;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+      outline: 2px solid var(--ink);
+      outline-offset: 2px;
+    }
+    .btn-en-route { background: var(--amber); }
+    .btn-on-scene { background: var(--blue); }
+    .btn-cleared  { background: var(--green); }
+
+    /* New Incident Modal Sheet */
+    .incident-modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      z-index: 1050;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .incident-modal-backdrop.open { display: flex; }
+
+    .incident-modal {
+      width: 100%;
+      max-width: 540px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: var(--surface);
+      border-radius: 20px 20px 0 0;
+      padding: 18px 16px calc(20px + env(safe-area-inset-bottom));
+      box-shadow: 0 -10px 30px rgba(15, 23, 42, 0.25);
+    }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .modal-header h3 { margin: 0; font-size: 1.1rem; }
+    .close-btn {
+      width: 38px;
+      height: 38px;
+      border: none;
+      border-radius: 10px;
+      background: #f1f5f9;
+      font-size: 1.2rem;
+      cursor: pointer;
+    }
+    .field-group { margin-bottom: 12px; }
+    .field-group label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #334155;
+      margin-bottom: 6px;
+    }
+    .field-group input,
+    .field-group select,
+    .field-group textarea {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      font-size: 1rem;
+      font-family: inherit;
+      background: var(--surface);
+    }
+    .gps-row { display: flex; gap: 8px; align-items: center; }
+    .gps-btn {
+      flex: 0 0 auto;
+      min-height: 46px;
+      padding: 0 12px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: #f8fafc;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .gps-status { font-size: 0.8rem; color: var(--muted); margin-top: 6px; }
+    .submit-incident-btn {
+      width: 100%;
+      min-height: 52px;
+      border: none;
+      border-radius: 14px;
+      background: var(--ink);
+      color: #ffffff;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div id="offlineBanner" class="offline-banner">
+    Offline mode — <span id="pendingCount">0</span> update(s) queued for sync
+  </div>
+
+  <header class="app-header">
+    <div>
+      <h1 class="app-title">GO Response — Campus Edition</h1>
+      <div class="app-subtitle">Field Responder Console</div>
+    </div>
+    <button type="button" class="new-incident-btn" onclick="openIncidentModal()">+ New Incident</button>
+  </header>
+
+  <div class="triage-bar" id="triageBar">
+    <button type="button" class="triage-chip active" data-filter="all">All <span class="triage-badge" id="badge-all">0</span></button>
+    <button type="button" class="triage-chip" data-filter="active">Active <span class="triage-badge" id="badge-active">0</span></button>
+    <button type="button" class="triage-chip" data-filter="cleared">Cleared <span class="triage-badge" id="badge-cleared">0</span></button>
+    <button type="button" class="triage-chip" data-filter="critical">Critical <span class="triage-badge" id="badge-critical">0</span></button>
+    <button type="button" class="triage-chip" data-filter="urgent">Urgent <span class="triage-badge" id="badge-urgent">0</span></button>
+    <button type="button" class="triage-chip" data-filter="unassigned">Unassigned <span class="triage-badge" id="badge-unassigned">0</span></button>
+    <button type="button" class="triage-chip" data-filter="minor">Minor <span class="triage-badge" id="badge-minor">0</span></button>
+  </div>
+
+  <main id="incidentList" class="incident-list" aria-live="polite"></main>
+
+  <div id="undoToast" class="undo-toast" role="status" aria-live="polite">
+    <span id="undoToastText">Incident marked Cleared</span>
+    <button type="button" class="undo-toast-btn" onclick="undoLastClear()">Undo</button>
+  </div>
+
+  <div class="responder-dock" id="responderDock">
+    <div class="dock-target">
+      <span>Target: <strong id="activeIncidentLabel">None selected</strong></span>
+      <span id="activeIncidentMeta" style="color:#64748b;">Tap a card to bind</span>
+    </div>
+    <button type="button" class="status-btn btn-en-route" data-status="En Route" onclick="setResponderStatus('En Route')" disabled>En Route</button>
+    <button type="button" class="status-btn btn-on-scene" data-status="On Scene" onclick="setResponderStatus('On Scene')" disabled>On Scene</button>
+    <button type="button" class="status-btn btn-cleared"  data-status="Cleared"  onclick="setResponderStatus('Cleared')" disabled>Cleared</button>
+  </div>
+
+  <div id="incidentModalBackdrop" class="incident-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="incidentModalTitle">
+    <div class="incident-modal">
+      <div class="modal-header">
+        <h3 id="incidentModalTitle">Report New Incident</h3>
+        <button type="button" class="close-btn" onclick="closeIncidentModal()" aria-label="Close">&times;</button>
+      </div>
+
+      <form id="newIncidentForm" onsubmit="submitNewIncident(event)">
+        <div class="field-group">
+          <label for="facilityCode">Facility Code</label>
+          <input id="facilityCode" name="facilityCode" list="facilityCodeList" placeholder="e.g., BLD-A-204 or LAB-CS-01" required />
+          <datalist id="facilityCodeList">
+            <option value="ADMIN-01"></option>
+            <option value="LIB-MAIN"></option>
+            <option value="SCI-LAB-1"></option>
+            <option value="GYM-ARENA"></option>
+          </datalist>
+        </div>
+
+        <div class="field-group">
+          <label for="severity">Severity</label>
+          <select id="severity" name="severity" required>
+            <option value="Critical">Critical</option>
+            <option value="Urgent" selected>Urgent</option>
+            <option value="Minor">Minor</option>
+          </select>
+        </div>
+
+        <div class="field-group">
+          <label for="incidentNotes">Notes</label>
+          <textarea id="incidentNotes" name="notes" rows="3" placeholder="Describe hazard, injuries, access constraints..." required></textarea>
+        </div>
+
+        <div class="field-group">
+          <label>GPS Coordinates</label>
+          <div class="gps-row">
+            <input id="gpsLat" name="lat" type="text" inputmode="decimal" placeholder="Latitude" readonly />
+            <input id="gpsLng" name="lng" type="text" inputmode="decimal" placeholder="Longitude" readonly />
+            <button type="button" class="gps-btn" onclick="captureFormGps()">Refresh GPS</button>
+          </div>
+          <div id="gpsStatus" class="gps-status">Acquiring coordinates...</div>
+        </div>
+
+        <button type="submit" class="submit-incident-btn">Submit Incident Report</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const SYNC_ENDPOINT = 'https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec';
+    const SYNC_QUEUE_KEY = 'goResponse_syncQueue';
+    const CURRENT_STATUS_KEY = 'goResponse_unitStatus';
+    const INCIDENTS_CACHE_KEY = 'goResponse_incidentsCache';
+    const ACTIVE_INCIDENT_KEY = 'goResponse_activeIncidentId';
+
+    let allIncidents = [];
+    let activeIncidentId = localStorage.getItem(ACTIVE_INCIDENT_KEY) || null;
+    let pendingClear = null;
+    let undoTimerId = null;
+
+    function getActiveFilter() {
+      const active = document.querySelector('.triage-chip.active');
+      return active ? active.dataset.filter : 'all';
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // --- Offline Queue & Sync ---
+    function queueAndSync(payload) {
+      const queue = JSON.parse(localStorage.getItem(SYNC_QUEUE_KEY) || '[]');
+      queue.push(payload);
+      localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(queue));
+      updateOfflineUI();
+      flushSyncQueue();
+    }
+
+    async function flushSyncQueue() {
+      if (!navigator.onLine || !SYNC_ENDPOINT || SYNC_ENDPOINT.includes('YOUR_DEPLOYMENT_ID')) return;
+      const queue = JSON.parse(localStorage.getItem(SYNC_QUEUE_KEY) || '[]');
+      if (queue.length === 0) return;
+
+      const remaining = [];
+      for (const item of queue) {
+        try {
+          const res = await fetch(SYNC_ENDPOINT, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(item)
+          });
+          if (!res.ok) remaining.push(item);
+        } catch {
+          remaining.push(item);
+        }
+      }
+      localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(remaining));
+      updateOfflineUI();
+    }
+
+    function updateOfflineUI() {
+      const queue = JSON.parse(localStorage.getItem(SYNC_QUEUE_KEY) || '[]');
+      const banner = document.getElementById('offlineBanner');
+      document.getElementById('pendingCount').textContent = queue.length;
+      banner.classList.toggle('visible', !navigator.onLine || queue.length > 0);
+    }
+
+    // --- Incident Loading, Badges & Rendering ---
+    async function loadIncidents() {
+      const cached = localStorage.getItem(INCIDENTS_CACHE_KEY);
+      if (cached) {
+        allIncidents = JSON.parse(cached);
+        updateTriageBadges(allIncidents);
+        renderIncidents(getActiveFilter());
+      }
+
+      if (!navigator.onLine || !SYNC_ENDPOINT || SYNC_ENDPOINT.includes('YOUR_DEPLOYMENT_ID')) return;
+
+      try {
+        const res = await fetch(SYNC_ENDPOINT);
+        const json = await res.json();
+        if (json.ok && Array.isArray(json.incidents)) {
+          allIncidents = json.incidents;
+          localStorage.setItem(INCIDENTS_CACHE_KEY, JSON.stringify(allIncidents));
+          updateTriageBadges(allIncidents);
+          renderIncidents(getActiveFilter());
+        }
+      } catch (err) {
+        console.warn('Showing cached incidents:', err);
+      }
+    }
+
+    function updateTriageBadges(incidents) {
+      const counts = {
+        all: incidents.length,
+        active: 0,
+        cleared: 0,
+        critical: 0,
+        urgent: 0,
+        unassigned: 0,
+        minor: 0
+      };
+
+      incidents.forEach(inc => {
+        const status = String(inc.Status || '').trim().toLowerCase();
+        const sev = String(inc.Severity || '').trim().toLowerCase();
+        const unit = String(inc.Unit || '').trim();
+
+        if (status === 'cleared') counts.cleared++;
+        else counts.active++;
+
+        if (sev === 'critical') counts.critical++;
+        if (sev === 'urgent') counts.urgent++;
+        if (sev === 'minor') counts.minor++;
+        if (!unit) counts.unassigned++;
+      });
+
+      Object.keys(counts).forEach(key => {
+        const badge = document.getElementById(`badge-${key}`);
+        if (badge) badge.textContent = counts[key];
+      });
+    }
+
+    function renderIncidents(filter = 'all') {
+      const container = document.getElementById('incidentList');
+      if (!container) return;
+
+      const filtered = allIncidents.filter(inc => {
+        const status = String(inc.Status || '').trim().toLowerCase();
+        const sev = String(inc.Severity || '').trim().toLowerCase();
+        const unit = String(inc.Unit || '').trim();
+
+        if (filter === 'all') return true;
+        if (filter === 'active') return status !== 'cleared';
+        if (filter === 'cleared') return status === 'cleared';
+        if (filter === 'unassigned') return !unit;
+        return sev === filter;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<p style="padding:16px;color:#64748b;">No ${escapeHtml(filter)} incidents right now.</p>`;
+        syncSelectedCardUI();
+        return;
+      }
+
+      container.innerHTML = filtered.map(inc => `
+        <div class="incident-card" role="button" tabindex="0" data-id="${escapeHtml(inc['Incident ID'])}">
+          <div class="incident-top">
+            <strong>${escapeHtml(inc['Incident ID'])} · ${escapeHtml(inc['Facility Code'] || 'Campus')}</strong>
+            <span class="severity-tag">${escapeHtml(inc.Severity || 'Info')}</span>
+          </div>
+          <div class="incident-meta">
+            Unit: ${escapeHtml(inc.Unit || 'Unassigned')} · Status: <strong>${escapeHtml(inc.Status || 'Open')}</strong>
+          </div>
+        </div>
+      `).join('');
+
+      syncSelectedCardUI();
+    }
+
+    // --- Card Selection & Dock Binding ---
+    function selectIncident(incidentId, { shouldVibrate = false } = {}) {
+      if (!incidentId) return;
+      activeIncidentId = String(incidentId);
+      localStorage.setItem(ACTIVE_INCIDENT_KEY, activeIncidentId);
+      if (shouldVibrate && navigator.vibrate) navigator.vibrate(25);
+      syncSelectedCardUI();
+    }
+
+    function clearSelectedIncident() {
+      activeIncidentId = null;
+      localStorage.removeItem(ACTIVE_INCIDENT_KEY);
+      localStorage.removeItem(CURRENT_STATUS_KEY);
+
+      document.querySelectorAll('#incidentList .incident-card.selected').forEach(card => {
+        card.classList.remove('selected');
+        card.setAttribute('aria-pressed', 'false');
+      });
+
+      document.querySelectorAll('#responderDock .status-btn').forEach(btn => {
+        btn.classList.remove('active');
+        btn.disabled = true;
+      });
+
+      document.getElementById('activeIncidentLabel').textContent = 'None selected';
+      document.getElementById('activeIncidentMeta').textContent = 'Cleared · Tap a card to bind';
+    }
+
+    function syncSelectedCardUI() {
+      const cards = document.querySelectorAll('#incidentList .incident-card');
+      cards.forEach(card => {
+        const isMatch = activeIncidentId && card.dataset.id === activeIncidentId;
+        card.classList.toggle('selected', Boolean(isMatch));
+        card.setAttribute('aria-pressed', String(Boolean(isMatch)));
+      });
+
+      const matched = activeIncidentId
+        ? allIncidents.find(inc => String(inc['Incident ID']) === activeIncidentId) || null
+        : null;
+
+      const labelEl = document.getElementById('activeIncidentLabel');
+      const metaEl = document.getElementById('activeIncidentMeta');
+      const dockButtons = document.querySelectorAll('#responderDock .status-btn');
+
+      if (!activeIncidentId) {
+        labelEl.textContent = 'None selected';
+        metaEl.textContent = 'Tap a card to bind';
+        dockButtons.forEach(btn => btn.disabled = true);
+        return;
+      }
+
+      dockButtons.forEach(btn => btn.disabled = false);
+      labelEl.textContent = activeIncidentId;
+      metaEl.textContent = matched
+        ? `${matched['Facility Code'] || 'Campus'} · ${matched.Status || 'Open'}`
+        : 'Ready for status update';
+
+      const currentStatus = matched?.Status || localStorage.getItem(CURRENT_STATUS_KEY) || '';
+      dockButtons.forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.status === currentStatus);
+      });
+    }
+
+    // --- One-Tap Status & 5s Undo Toast ---
+    function commitPendingClear() {
+      if (!pendingClear) return;
+      const { payload } = pendingClear;
+      pendingClear = null;
+      clearTimeout(undoTimerId);
+      undoTimerId = null;
+      hideUndoToast();
+      queueAndSync(payload);
+    }
+
+    function showUndoToast(incidentId) {
+      document.getElementById('undoToastText').textContent = `${incidentId} marked Cleared`;
+      document.getElementById('undoToast').classList.add('visible');
+    }
+
+    function hideUndoToast() {
+      document.getElementById('undoToast').classList.remove('visible');
+    }
+
+    function undoLastClear() {
+      if (!pendingClear) return;
+      const { incidentId, previousStatus } = pendingClear;
+      clearTimeout(undoTimerId);
+      undoTimerId = null;
+      pendingClear = null;
+      hideUndoToast();
+
+      if (navigator.vibrate) navigator.vibrate([20, 30, 20]);
+
+      const inc = allIncidents.find(item => String(item['Incident ID']) === String(incidentId));
+      if (inc) {
+        inc.Status = previousStatus || 'Open';
+        localStorage.setItem(INCIDENTS_CACHE_KEY, JSON.stringify(allIncidents));
+      }
+
+      updateTriageBadges(allIncidents);
+      localStorage.setItem(CURRENT_STATUS_KEY, previousStatus || '');
+      selectIncident(incidentId);
+      renderIncidents(getActiveFilter());
+    }
+
+    function setResponderStatus(newStatus, overrideIncidentId = null) {
+      const targetId = overrideIncidentId || activeIncidentId;
+      if (!targetId) {
+        alert('Select an incident card first before updating responder status.');
+        return;
+      }
+
+      if (pendingClear) commitPendingClear();
+
+      let previousStatus = localStorage.getItem(CURRENT_STATUS_KEY) || 'Open';
+      const existing = allIncidents.find(item => String(item['Incident ID']) === String(targetId));
+      if (existing) previousStatus = existing.Status || previousStatus;
+
+      if (navigator.vibrate) navigator.vibrate(40);
+      const isCleared = newStatus === 'Cleared';
+
+      if (existing) {
+        existing.Status = newStatus;
+        localStorage.setItem(INCIDENTS_CACHE_KEY, JSON.stringify(allIncidents));
+      }
+      updateTriageBadges(allIncidents);
+
+      const payload = {
+        incidentId: targetId,
+        status: newStatus,
+        timestamp: new Date().toISOString(),
+        onlineAtSubmit: navigator.onLine
+      };
+
+      if (isCleared) {
+        clearSelectedIncident();
+        renderIncidents(getActiveFilter());
+
+        pendingClear = { incidentId: targetId, previousStatus, payload };
+        showUndoToast(targetId);
+
+        if (navigator.geolocation) {
+          navigator.geolocation.getCurrentPosition(
+            (pos) => {
+              if (pendingClear && pendingClear.incidentId === targetId) {
+                pendingClear.payload.lat = pos.coords.latitude;
+                pendingClear.payload.lng = pos.coords.longitude;
+              }
+            },
+            () => {},
+            { enableHighAccuracy: true, timeout: 4000 }
+          );
+        }
+
+        undoTimerId = setTimeout(commitPendingClear, 5000);
+        return;
+      }
+
+      selectIncident(targetId);
+      localStorage.setItem(CURRENT_STATUS_KEY, newStatus);
+      syncSelectedCardUI();
+
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            payload.lat = pos.coords.latitude;
+            payload.lng = pos.coords.longitude;
+            queueAndSync(payload);
+          },
+          () => queueAndSync(payload),
+          { enableHighAccuracy: true, timeout: 4000 }
+        );
+      } else {
+        queueAndSync(payload);
+      }
+    }
+
+    // --- New Incident Modal ---
+    function openIncidentModal() {
+      document.getElementById('incidentModalBackdrop').classList.add('open');
+      captureFormGps();
+    }
+
+    function closeIncidentModal() {
+      document.getElementById('incidentModalBackdrop').classList.remove('open');
+    }
+
+    function captureFormGps() {
+      const statusEl = document.getElementById('gpsStatus');
+      const latEl = document.getElementById('gpsLat');
+      const lngEl = document.getElementById('gpsLng');
+
+      if (!navigator.geolocation) {
+        statusEl.textContent = 'Geolocation unavailable on this device.';
+        return;
+      }
+
+      statusEl.textContent = 'Fetching high-accuracy GPS fix...';
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          latEl.value = pos.coords.latitude.toFixed(6);
+          lngEl.value = pos.coords.longitude.toFixed(6);
+          statusEl.textContent = `Locked (±${Math.round(pos.coords.accuracy)}m accuracy)`;
+        },
+        (err) => {
+          statusEl.textContent = `GPS fallback (${err.message}). Will still queue report.`;
+        },
+        { enableHighAccuracy: true, timeout: 6000, maximumAge: 15000 }
+      );
+    }
+
+    function submitNewIncident(event) {
+      event.preventDefault();
+      if (navigator.vibrate) navigator.vibrate(40);
+
+      const facilityCode = document.getElementById('facilityCode').value.trim().toUpperCase();
+      const severity = document.getElementById('severity').value;
+      const notes = document.getElementById('incidentNotes').value.trim();
+      const lat = document.getElementById('gpsLat').value || null;
+      const lng = document.getElementById('gpsLng').value || null;
+      const tempId = 'INC-' + Date.now().toString().slice(-6);
+
+      const payload = {
+        action: 'create_incident',
+        incidentId: tempId,
+        facilityCode,
+        severity,
+        notes,
+        status: 'Reported',
+        unit: '',
+        lat,
+        lng,
+        timestamp: new Date().toISOString(),
+        onlineAtSubmit: navigator.onLine
+      };
+
+      allIncidents.unshift({
+        'Incident ID': tempId,
+        'Facility Code': facilityCode,
+        Severity: severity,
+        Unit: '',
+        Status: 'Reported'
+      });
+      localStorage.setItem(INCIDENTS_CACHE_KEY, JSON.stringify(allIncidents));
+      updateTriageBadges(allIncidents);
+      selectIncident(tempId);
+      renderIncidents(getActiveFilter());
+
+      queueAndSync(payload);
+      document.getElementById('newIncidentForm').reset();
+      closeIncidentModal();
+    }
+
+    // --- Event Listeners ---
+    document.getElementById('incidentList').addEventListener('click', (e) => {
+      const card = e.target.closest('.incident-card');
+      if (!card) return;
+      selectIncident(card.dataset.id, { shouldVibrate: true });
+    });
+
+    document.getElementById('incidentList').addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const card = e.target.closest('.incident-card');
+      if (!card) return;
+      e.preventDefault();
+      selectIncident(card.dataset.id, { shouldVibrate: true });
+    });
+
+    document.getElementById('triageBar').addEventListener('click', (e) => {
+      const chip = e.target.closest('.triage-chip');
+      if (!chip) return;
+      document.querySelectorAll('.triage-chip').forEach(c => c.classList.remove('active'));
+      chip.classList.add('active');
+      renderIncidents(chip.dataset.filter);
+    });
+
+    window.addEventListener('online', () => { updateOfflineUI(); flushSyncQueue(); loadIncidents(); });
+    window.addEventListener('offline', updateOfflineUI);
+    window.addEventListener('pagehide', commitPendingClear);
+
+    window.addEventListener('DOMContentLoaded', () => {
+      updateOfflineUI();
+      loadIncidents();
+      flushSyncQueue();
+    });
+
+    setInterval(loadIncidents, 30000);
+  </script>
+</body>
+</html>
